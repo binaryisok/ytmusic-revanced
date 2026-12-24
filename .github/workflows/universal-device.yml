@@ -93,6 +93,9 @@ jobs:
           fi
       - name: emulator install, launch, patch-liveness proof
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          ARTIFACTS: artifacts
+          TIMEOUT: "240"
         with:
           api-level: 34
           target: google_apis
@@ -100,11 +103,9 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 1800
           emulator-options: ${{ steps.kvm.outputs.opts }}
-          script: |
-            APK=$(ls out/ytmusic-morphe-*-universal.apk | head -1)
-            echo "APK=$APK"
-            echo "accel=${{ steps.kvm.outputs.accel }}"
-            ARTIFACTS=artifacts TIMEOUT=240 scripts/device-test.sh "$APK" "$PATCHED_PKG"
+          # The action runs the script one line per shell, so state cannot carry
+          # across lines: everything has to be a single command.
+          script: bash scripts/device-test.sh "$(ls out/ytmusic-morphe-*-universal.apk | head -1)" "$PATCHED_PKG"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
