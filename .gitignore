@@ -1,0 +1,10 @@
+work/
+out/
+*.apk
+*.apkm
+*.jar
+*.mpp
+*.keystore
+*.jks
+*.idsig
+__pycache__/
