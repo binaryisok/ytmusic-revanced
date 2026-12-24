@@ -111,7 +111,11 @@ for t in $TARGETS; do
       ;;
     universal)
       if [ -n "${BASE_X86_64_FILE:-}" ] && [ -s "${BASE_X86_64_FILE:-}" ]; then
-        cp "$BASE_X86_64_FILE" "$WORK/base-x86_64.apk"
+        if [ "$BASE_X86_64_FILE" -ef "$WORK/base-x86_64.apk" ]; then
+          echo "x86_64 base already in place"
+        else
+          cp "$BASE_X86_64_FILE" "$WORK/base-x86_64.apk"
+        fi
         "$ROOT/scripts/verify-stock.sh" "$WORK/base-x86_64.apk" x86_64
       elif [ -n "${BASE_X86_64_URL:-}" ]; then
         download "$BASE_X86_64_URL" "$WORK/base-x86_64.apk" "${BASE_X86_64_SHA256:?BASE_X86_64_SHA256 is required with BASE_X86_64_URL}"
