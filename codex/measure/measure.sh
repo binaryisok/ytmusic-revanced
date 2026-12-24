@@ -53,7 +53,7 @@ def manifest(apk, pkg):
             continue
         end = next((e.start() for e in elements[i+1:] if len(e[1]) <= len(element[1])), len(tree))
         block = tree[element.end():end]
-        flag = re.search(r'A: (?:android:)?exported(?:\([^)]*\))?=(.*)', block)
+        flag = re.search(r'A: (?:android:|http://schemas.android.com/apk/res/android:)?exported(?:\([^)]*\))?=(.*)', block)
         if flag:
             value = re.sub(r'^\(type 0x12\)', '', flag[1].strip()).strip()
             if value not in ("true", "false", "0x0", "0xffffffff", "0x1"):
@@ -93,9 +93,9 @@ def components(pkg, declared):
 
 def snapshot(pkg):
     stats = {}
-    for line in shell("ps", "-A", "-o", "PID,NAME").splitlines():
+    for line in shell("ps", "-A", "-o", "PID,ARGS").splitlines():
         fields = line.split()
-        if len(fields) != 2 or fields[1].split(":")[0] != pkg:
+        if len(fields) < 2 or fields[1].split(":")[0] != pkg:
             continue
         pid = str(int(fields[0]))
         # The comm field in parentheses can contain spaces and closing parentheses.
@@ -137,6 +137,8 @@ def measure(apk, pkg, declared):
     for pid, _ in pids:
         mem = shell("dumpsys", "meminfo", pid)
         total = re.search(r"TOTAL PSS:\s*([\d,]+)", mem)
+        if not total:
+            total = re.search(r"(?m)^[ \t]*TOTAL[ \t]+([\d,]+)[ \t]+\d+", mem)
         if not total:
             raise RuntimeError(mem[-500:])
         pss += int(total[1].replace(",", ""))
