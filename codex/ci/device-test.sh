@@ -32,14 +32,14 @@ if error:
 PY
 }
 trap collect EXIT
-if [[ -n ${GITHUB_OUTPUT:-} ]]; then
-  # The workflow publishes proof only after this process (including EXIT) succeeds.
-  echo "Testing $apk"
-fi
 timeout 30 adb wait-for-device
+# shellcheck disable=SC2016 # getprop runs on Android
 timeout 120 adb shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 2; done'
 abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
 echo "$abis" | tee "$dir/abis.txt"
+if [[ -n ${PRIMARY_ABI:-} ]]; then
+  [[ ${abis%%,*} == "$PRIMARY_ABI" ]] || { echo "wrong primary ABI"; exit 1; }
+fi
 if [[ -n ${REQUIRED_ABI:-} ]]; then
   [[ ,$abis, == *",$REQUIRED_ABI,"* ]] || { echo "missing ABI $REQUIRED_ABI"; exit 1; }
 fi
