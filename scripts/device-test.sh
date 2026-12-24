@@ -34,26 +34,68 @@ if ! grep -q "versionCode=2147483647" "$ARTIFACTS/package.txt"; then
   echo "NOTE: versionCode is not the patched maximum (Disable Play Store updates may be off)"
 fi
 
+echo "== settle"
+# TCG emulators throw "System UI isn't responding" dialogs that sit on top of the
+# app and would be captured instead of the app's own UI.
+adb shell settings put global hide_error_dialogs 1 || true
+adb shell settings put global window_animation_scale 0 || true
+sleep 20
+
 echo "== launch"
 adb logcat -c
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$ARTIFACTS/monkey.txt" 2>&1
 adb shell am start -W -n "$PKG/com.google.android.apps.youtube.music.activity.MusicActivity" > "$ARTIFACTS/am-start.txt" 2>&1 || true
 
-ok=0
-for i in $(seq 1 $((TIMEOUT/3))); do
-  sleep 3
-  focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2)
-  if echo "$focus" | grep -q "$PKG"; then ok=1; echo "focused: $focus" | tee "$ARTIFACTS/focus.txt"; break; fi
-  if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then break; fi
-done
+dismiss_anr() { # clear a "System UI isn't responding" dialog if the slow emulator threw one
+  for _ in 1 2 3 4 5; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "Application Not Responding"; then
+      echo "dismissing an ANR dialog"
+      adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+      sleep 5
+    else
+      return 0
+    fi
+  done
+}
 
-sleep 3
+ok=0
+for i in $(seq 1 $((TIMEOUT/5))); do
+  dismiss_anr
+  focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus' | head -1)
+  if echo "$focus" | grep -q "$PKG" && ! echo "$focus" | grep -qi "Not Responding"; then
+    ok=1; echo "focused: $focus" | tee "$ARTIFACTS/focus.txt"; break
+  fi
+  if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then break; fi
+  sleep 5
+done
+dismiss_anr
+sleep 10
+dismiss_anr
+
+echo "== ui dump (the app's own view tree, independent of pixels)"
+adb shell uiautomator dump /sdcard/ui-01.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui-01.xml "$ARTIFACTS/ui-01.xml" >/dev/null 2>&1 || true
+python3 - "$ARTIFACTS/ui-01.xml" <<'PYUI' || true
+import re, sys
+try:
+    x = open(sys.argv[1], encoding='utf-8', errors='replace').read()
+except OSError:
+    print("no ui dump"); raise SystemExit
+texts = [t for t in re.findall(r'text="([^"]*)"', x) if t.strip()]
+pkgs = set(re.findall(r'package="([^"]*)"', x))
+print("ui packages:", sorted(pkgs))
+print("ui texts:", texts[:40])
+PYUI
+
 adb exec-out screencap -p > "$ARTIFACTS/screen-01-first-screen.png"
 echo "captured screen-01-first-screen.png"
 
 # the home feed is where ad slots live; scroll once and capture again
 adb shell input swipe 540 1400 540 500 300 || true
-sleep 4
+sleep 8
+dismiss_anr
+adb shell uiautomator dump /sdcard/ui-02.xml >/dev/null 2>&1 || true
+adb pull /sdcard/ui-02.xml "$ARTIFACTS/ui-02.xml" >/dev/null 2>&1 || true
 adb exec-out screencap -p > "$ARTIFACTS/screen-02-home-feed.png"
 echo "captured screen-02-home-feed.png"
 
