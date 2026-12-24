@@ -1,0 +1,47 @@
+name: union-91551
+on: workflow_dispatch
+
+jobs:
+  build-union:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: make scripts executable
+        run: chmod +x scripts/*.sh scripts/*.py
+      - name: toolchain
+        run: scripts/fetch-deps.sh
+      - name: playwright
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: fetch stock 9.15.51 arm64 and x86_64 with a real browser
+        run: |
+          mkdir -p work
+          RELEASE_URL="https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-15-51-release/" WANT_ARCH=arm64-v8a WANT_DPI=nodpi OUT=work/base-91551-arm64.apk python3 scripts/fetch-apkmirror-playwright.py
+          RELEASE_URL="https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-15-51-release/" WANT_ARCH=x86_64 WANT_DPI=nodpi OUT=work/base-91551-x86_64.apk python3 scripts/fetch-apkmirror-playwright.py
+          BASE_VERSION=9.15.51 scripts/verify-stock.sh work/base-91551-arm64.apk arm64-v8a
+          BASE_VERSION=9.15.51 scripts/verify-stock.sh work/base-91551-x86_64.apk x86_64
+      - name: union build (Morphe + RVX)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+        run: scripts/union-build.sh work/base-91551-arm64.apk work/base-91551-x86_64.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: union-apk
+          path: out/*.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: union-reports
+          path: |
+            out/*.json
+            out/*.txt
