@@ -6,12 +6,14 @@ env:
   BASE_ARM64_URL: "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
   BASE_ARM64_SHA256: "23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f"
   PATCHED_PKG: "app.morphe.android.apps.youtube.music"
+  # Allow the emulator action to fall back to software (TCG) emulation when the
+  # runner has no /dev/kvm. Without this the action appends -accel off anyway and
+  # the emulator then refuses to start.
+  ANDROID_I_WANT_MY_TCG: "yes"
 
 jobs:
-  build-universal:
+  build:
     runs-on: ubuntu-latest
-    outputs:
-      apk: ${{ steps.find.outputs.apk }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,8 +30,8 @@ jobs:
       - name: arm64 stock (archive.org, pinned hash)
         run: |
           mkdir -p work
-          curl -fsSL -o work/base-arm64.apk "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
-          echo "23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f  work/base-arm64.apk" | sha256sum -c -
+          curl -fsSL -o work/base-arm64.apk "$BASE_ARM64_URL"
+          echo "$BASE_ARM64_SHA256  work/base-arm64.apk" | sha256sum -c -
       - name: x86_64 stock (APKMirror, real browser)
         run: |
           pip install playwright
@@ -39,45 +41,70 @@ jobs:
           WANT_ARCH=x86_64 WANT_DPI=nodpi OUT=work/base-x86_64.apk \
           xvfb-run -a env HEADED=1 ATTEMPTS=3 python3 scripts/fetch-apkmirror-playwright.py
           BASE_VERSION=9.35.54 scripts/verify-stock.sh work/base-x86_64.apk x86_64
-      - name: merge and patch
+      - name: arm64 + universal patch
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           python3 scripts/merge-universal.py work/base-arm64.apk work/base-universal.apk work/base-x86_64.apk
           BASE_X86_64_FILE=work/base-x86_64.apk TARGETS="arm64 universal" scripts/build.sh
-          ls -l out/
-      - id: find
+      - name: merged build (Morphe + ReVanced Extended, 77 patches)
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          TARGETS: arm64
+        run: scripts/merge-build.sh
+      - name: list outputs
         run: |
-          f=$(ls out/ytmusic-morphe-*-universal.apk | head -1)
-          echo "apk=$f" >> "$GITHUB_OUTPUT"
-          echo "found $f"
+          ls -l out/*.apk
+          sha256sum out/*.apk | tee out/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: universal-apk
-          path: out/*.apk
+          path: |
+            out/*.apk
+            out/SHA256SUMS.txt
+            out/manifest-*.json
+            out/patch-result-*.json
 
   device-test:
-    needs: build-universal
+    needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: universal-apk
           path: out
-      - name: emulator install and launch
+      - name: kvm preflight
+        id: kvm
+        run: |
+          set -eu
+          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
+            echo "KVM: present and writable ($(ls -l /dev/kvm)) -> hardware acceleration"
+            echo "opts=-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on" >> "$GITHUB_OUTPUT"
+            echo "accel=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "KVM: ABSENT on this runner (/dev/kvm not usable). Falling back to TCG software emulation (-accel off, 1800s boot timeout). Boot will be slow; this is a known infrastructure limitation, not an APK problem."
+            echo "opts=-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off -no-metrics" >> "$GITHUB_OUTPUT"
+            echo "accel=off" >> "$GITHUB_OUTPUT"
+          fi
+      - name: emulator install, launch, patch-liveness proof
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel on
+          emulator-boot-timeout: 1800
+          emulator-options: ${{ steps.kvm.outputs.opts }}
           script: |
             APK=$(ls out/ytmusic-morphe-*-universal.apk | head -1)
             echo "APK=$APK"
-            ARTIFACTS=artifacts scripts/device-test.sh "$APK" "$PATCHED_PKG"
+            echo "accel=${{ steps.kvm.outputs.accel }}"
+            ARTIFACTS=artifacts TIMEOUT=240 scripts/device-test.sh "$APK" "$PATCHED_PKG"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
