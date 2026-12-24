@@ -18,9 +18,20 @@ echo "== device"
 adb shell getprop ro.product.cpu.abilist | tee "$ARTIFACTS/abilist.txt"
 adb shell getprop ro.build.version.release | tee -a "$ARTIFACTS/abilist.txt"
 
+echo "== quiet period before install"
+# Installing a 129 MB APK on a cold software-emulated device starves systemui.
+# Let the freshly booted device settle first, with nothing installed yet.
+sleep 75
+adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tee "$ARTIFACTS/focus-pre-install.txt" || true
+
 echo "== install"
 adb install -r -g "$APK" 2>&1 | tee "$ARTIFACTS/install.txt"
 grep -q "Success" "$ARTIFACTS/install.txt" || { echo "INSTALL FAILED"; exit 1; }
+
+echo "== state right after install, before launch (so a dialog here is not the app's fault)"
+adb shell dumpsys window 2>/dev/null | grep -E "mCurrentFocus" | head -1 | tee "$ARTIFACTS/focus-post-install.txt" || true
+adb exec-out screencap -p > "$ARTIFACTS/screen-00-post-install-pre-launch.png"
+echo "captured screen-00-post-install-pre-launch.png"
 
 echo "== package identity"
 adb shell dumpsys package "$PKG" > "$ARTIFACTS/package.txt" 2>&1
