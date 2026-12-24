@@ -48,13 +48,29 @@ jobs:
         run: |
           python3 scripts/merge-universal.py work/base-arm64.apk work/base-universal.apk work/base-x86_64.apk
           BASE_X86_64_FILE=work/base-x86_64.apk TARGETS="arm64 universal" scripts/build.sh
-      - name: merged build (Morphe + ReVanced Extended, 77 patches)
+      - name: merged build (Morphe + ReVanced Extended, 78 patches)
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
           KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
           TARGETS: arm64
         run: scripts/merge-build.sh
+      - name: GmsCore companion (MicroG-RE 7.6.2, arm64-v8a)
+        # The GmsCore support patch renames the app to app.morphe.android.apps.youtube.music
+        # and redirects Google services to this companion (legacy vendor id app.revanced).
+        # Pinned URL + hash; official source is the MorpheApp/MicroG-RE release that
+        # morphe.software/microg links to. Verified below before it goes in the artifact.
+        run: |
+          set -eu
+          OUT=out/microg-7.6.2-icon-arm64-v8a.apk
+          curl -fsSL -o "$OUT" "https://github.com/MorpheApp/MicroG-RE/releases/download/7.6.2/microg-7.6.2-icon-arm64-v8a.apk"
+          echo "8ef4773ac8238fc2ef4126b0765561e1969eee6d7e1777f1ebc67e59b1bc7046  $OUT" | sha256sum -c -
+          BT=$(ls -d work/build-tools/*/ | head -1)
+          "$BT/apksigner" verify --print-certs "$OUT" | tee out/microg-7.6.2-cert.txt
+          "$BT/aapt2" dump badging "$OUT" | grep -E "^package:|^sdkVersion:|^targetSdkVersion:" | tee out/microg-7.6.2-badging.txt
+          grep -q "name='app.revanced.android.gms'" out/microg-7.6.2-badging.txt
+          grep -q "CN=Morphe" out/microg-7.6.2-cert.txt
+          ls -l "$OUT"
       - name: list outputs
         run: |
           ls -l out/*.apk
@@ -67,6 +83,7 @@ jobs:
             out/SHA256SUMS.txt
             out/manifest-*.json
             out/patch-result-*.json
+            out/microg-*.txt
 
   device-test:
     needs: build
