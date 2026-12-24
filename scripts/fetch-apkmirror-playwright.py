@@ -65,6 +65,8 @@ with sync_playwright() as p:
     if not link:
         sys.exit("nofollow link not found")
     final = link.get_attribute("href")
+    if final.startswith("/"):
+        final = "https://www.apkmirror.com" + final
     print("final link:", final)
 
     with pg.expect_download(timeout=300000) as dl_info:
