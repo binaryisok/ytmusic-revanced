@@ -1,0 +1,136 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  BASE_VERSION: "9.35.54"
+  BASE_ARM64_URL: "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
+  BASE_ARM64_SHA256: "23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f"
+  PATCHED_PKG: "app.morphe.android.apps.youtube.music"
+  STOCK_PKG: "com.google.android.apps.youtube.music"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: toolchain
+        run: scripts/fetch-deps.sh
+      - name: stock x86_64 APK (best effort, APKMirror is Cloudflare-protected)
+        id: x86
+        continue-on-error: true
+        run: |
+          scripts/fetch-x86_64-apkmirror.sh work/base-x86_64.apk
+          echo "have=1" >> "$GITHUB_OUTPUT"
+      - name: build arm64 + universal
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          BASE_X86_64_FILE: ${{ steps.x86.outputs.have == '1' && 'work/base-x86_64.apk' || '' }}
+          TARGETS: ${{ steps.x86.outputs.have == '1' && 'arm64 universal' || 'arm64' }}
+        run: scripts/build.sh
+      - name: verify
+        run: |
+          for apk in out/ytmusic-morphe-*.apk; do
+            echo "===== $apk"
+            label=$(basename "$apk" .apk | sed 's/.*-//')
+            scripts/verify.sh "$apk" "out/patch-result-$label.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            out/*.apk
+            out/manifest-*.json
+            out/patch-result-*.json
+      - name: summary
+        run: |
+          {
+            echo "### build"
+            for f in out/manifest-*.json; do python3 -c "import json,sys;d=json.load(open('$f'));print(f\"- {d['file']}: {d['bytes']} bytes ({d['delta_bytes']:+d} vs stock {d['base_bytes']}), sha256 {d['sha256'][:16]}\")"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  device-test:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: out
+      - name: pick installable APK
+        id: apk
+        run: |
+          f=$(ls out/ytmusic-morphe-*universal.apk 2>/dev/null | head -1)
+          if [ -z "$f" ]; then
+            echo "::error::No universal APK: the stock x86_64 base could not be fetched, so nothing can install on the x86_64 emulator."
+            exit 1
+          fi
+          echo "apk=$f" >> "$GITHUB_OUTPUT"
+      - name: emulator + install + launch
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            ARTIFACTS=artifacts scripts/device-test.sh "${{ steps.apk.outputs.apk }}" "$PATCHED_PKG"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-test-evidence
+          path: artifacts/
+
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: out
+      - name: fetch stock arm64 for comparison
+        run: |
+          mkdir -p work
+          curl -fsSL -o work/base-arm64.apk "$BASE_ARM64_URL"
+          echo "$BASE_ARM64_SHA256  work/base-arm64.apk" | sha256sum -c -
+      - name: emulator + measurements
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            f=$(ls out/ytmusic-morphe-*universal.apk 2>/dev/null | head -1)
+            if [ -z "$f" ]; then echo "::error::no universal APK for measurement"; exit 1; fi
+            ARTIFACTS=measurements scripts/measure.sh work/base-arm64.apk "$f" "$STOCK_PKG" "$PATCHED_PKG"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: measurements
+          path: measurements/
+
+  gate:
+    needs: [build, device-test, measure]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: all gates
+        run: |
+          echo "build=${{ needs.build.result }} device-test=${{ needs.device-test.result }} measure=${{ needs.measure.result }}"
+          [ "${{ needs.build.result }}" = success ] || exit 1
+          [ "${{ needs.device-test.result }}" = success ] || exit 1
+          [ "${{ needs.measure.result }}" = success ] || exit 1
