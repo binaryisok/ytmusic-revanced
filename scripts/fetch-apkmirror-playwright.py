@@ -19,13 +19,22 @@ attempts = int(os.environ.get("ATTEMPTS", "4"))
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0.0.0 Safari/537.36")
 
+PROFILE = os.environ.get("PROFILE_DIR", "/tmp/pw-profile")
+
 def one_try(n):
     with sync_playwright() as p:
         headed = os.environ.get("HEADED") == "1"
-        b = p.chromium.launch(headless=not headed,
-                              args=["--disable-blink-features=AutomationControlled"])
-        ctx = b.new_context(accept_downloads=True, user_agent=UA, locale="en-US")
-        pg = ctx.new_page()
+        args = ["--disable-blink-features=AutomationControlled", "--no-sandbox"]
+        if headed:
+            # a persistent profile keeps the Cloudflare clearance cookie across attempts
+            ctx = p.chromium.launch_persistent_context(PROFILE, headless=False, args=args,
+                    accept_downloads=True, user_agent=UA, locale="en-US",
+                    viewport={"width": 1366, "height": 900})
+            pg = ctx.pages[0] if ctx.pages else ctx.new_page()
+        else:
+            b = p.chromium.launch(headless=True, args=args)
+            ctx = b.new_context(accept_downloads=True, user_agent=UA, locale="en-US")
+            pg = ctx.new_page()
         pg.goto(url, wait_until="domcontentloaded", timeout=90000)
         for _ in range(45):
             if "Just a moment" not in pg.content():
