@@ -3,8 +3,9 @@
 # things: it installs, it reaches its first screen, and a patch is actually live.
 # Writes screenshots, logcat and dumpsys output into $ARTIFACTS.
 set -uo pipefail
-APK=${1:?usage: device-test.sh APK PKG}
+APK=${1:-}
 PKG=${2:-app.morphe.android.apps.youtube.music}
+[ -n "$APK" ] && [ -s "$APK" ] || { echo "APK NOT FOUND: '$APK'"; echo "cwd=$(pwd)"; ls -l out 2>/dev/null || true; ls -l . 2>/dev/null | head -20; exit 1; }
 STOCK_PKG=${STOCK_PKG:-com.google.android.apps.youtube.music}
 ARTIFACTS=${ARTIFACTS:-artifacts}
 TIMEOUT=${TIMEOUT:-180}
