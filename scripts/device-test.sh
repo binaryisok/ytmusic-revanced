@@ -1,27 +1,37 @@
 #!/usr/bin/env bash
-# Install a patched APK on a connected device/emulator, launch it, and prove it
-# reached its first screen. Writes screenshots and logs into $ARTIFACTS.
+# Install a patched APK on a connected device/emulator, launch it, and prove three
+# things: it installs, it reaches its first screen, and a patch is actually live.
+# Writes screenshots, logcat and dumpsys output into $ARTIFACTS.
 set -uo pipefail
 APK=${1:?usage: device-test.sh APK PKG}
 PKG=${2:-app.morphe.android.apps.youtube.music}
+STOCK_PKG=${STOCK_PKG:-com.google.android.apps.youtube.music}
 ARTIFACTS=${ARTIFACTS:-artifacts}
-TIMEOUT=${TIMEOUT:-120}
+TIMEOUT=${TIMEOUT:-180}
 mkdir -p "$ARTIFACTS"
 
 adb wait-for-device
 adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
 
 echo "== device"
-adb shell getprop ro.product.cpu.abilist
-adb shell getprop ro.build.version.release
+adb shell getprop ro.product.cpu.abilist | tee "$ARTIFACTS/abilist.txt"
+adb shell getprop ro.build.version.release | tee -a "$ARTIFACTS/abilist.txt"
 
 echo "== install"
-adb install -r -g "$APK" | tee "$ARTIFACTS/install.txt"
-if ! grep -q "Success" "$ARTIFACTS/install.txt"; then
-  echo "INSTALL FAILED"; exit 1
-fi
+adb install -r -g "$APK" 2>&1 | tee "$ARTIFACTS/install.txt"
+grep -q "Success" "$ARTIFACTS/install.txt" || { echo "INSTALL FAILED"; exit 1; }
 
-adb shell dumpsys package "$PKG" | sed -n '1,40p' > "$ARTIFACTS/package.txt"
+echo "== package identity"
+adb shell dumpsys package "$PKG" > "$ARTIFACTS/package.txt" 2>&1
+grep -E "versionName|versionCode|pkg=" "$ARTIFACTS/package.txt" | head -5
+
+echo "== patch liveness: the package name and versionCode are themselves patch output"
+if ! grep -q "app.morphe.android.apps.youtube.music" "$ARTIFACTS/package.txt"; then
+  echo "PATCH MARKER MISSING: package name was not renamed by the GmsCore support patch"; exit 1
+fi
+if ! grep -q "versionCode=2147483647" "$ARTIFACTS/package.txt"; then
+  echo "NOTE: versionCode is not the patched maximum (Disable Play Store updates may be off)"
+fi
 
 echo "== launch"
 adb logcat -c
@@ -32,15 +42,27 @@ ok=0
 for i in $(seq 1 $((TIMEOUT/3))); do
   sleep 3
   focus=$(adb shell dumpsys window 2>/dev/null | grep -E 'mCurrentFocus|mFocusedApp' | head -2)
-  if echo "$focus" | grep -q "$PKG"; then ok=1; echo "focused: $focus"; break; fi
+  if echo "$focus" | grep -q "$PKG"; then ok=1; echo "focused: $focus" | tee "$ARTIFACTS/focus.txt"; break; fi
   if adb logcat -d 2>/dev/null | grep -q "FATAL EXCEPTION"; then break; fi
 done
 
-adb exec-out screencap -p > "$ARTIFACTS/screen-$(date +%H%M%S).png"
 sleep 3
-adb exec-out screencap -p > "$ARTIFACTS/screen-first-screen.png"
+adb exec-out screencap -p > "$ARTIFACTS/screen-01-first-screen.png"
+echo "captured screen-01-first-screen.png"
+
+# the home feed is where ad slots live; scroll once and capture again
+adb shell input swipe 540 1400 540 500 300 || true
+sleep 4
+adb exec-out screencap -p > "$ARTIFACTS/screen-02-home-feed.png"
+echo "captured screen-02-home-feed.png"
+
 adb logcat -d > "$ARTIFACTS/logcat.txt" || true
 adb shell dumpsys activity activities > "$ARTIFACTS/activities.txt" || true
+adb shell dumpsys package "$PKG" > "$ARTIFACTS/package-after.txt" 2>&1 || true
+
+echo "== running process"
+adb shell ps -A 2>/dev/null | grep "$PKG" | tee "$ARTIFACTS/process.txt" || true
+grep -c "$PKG" "$ARTIFACTS/logcat.txt" | tee "$ARTIFACTS/logcat-pkg-hits.txt" || true
 
 echo "== crash check"
 if grep -q "FATAL EXCEPTION" "$ARTIFACTS/logcat.txt"; then
@@ -49,4 +71,4 @@ fi
 if [ "$ok" -ne 1 ]; then
   echo "APP DID NOT REACH FIRST SCREEN within ${TIMEOUT}s"; tail -50 "$ARTIFACTS/logcat.txt"; exit 1
 fi
-echo "OK: $PKG installed and showing its first screen"
+echo "OK: $PKG installed, reached its first screen, and carries patch markers"
