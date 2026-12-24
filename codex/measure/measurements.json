@@ -1,0 +1,92 @@
+{
+  "apk_bytes": {
+    "stock": 71412054,
+    "patched": 71412054,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "dex_bytes": {
+    "stock": 32848568,
+    "patched": 32848568,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "native_lib_bytes": {
+    "stock": 39646280,
+    "patched": 39646280,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "resource_bytes": {
+    "stock": 20349562,
+    "patched": 20349562,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "entry_count": {
+    "stock": 5084,
+    "patched": 5084,
+    "delta": 0,
+    "unit": "entries"
+  },
+  "largest_01_bytes": {
+    "stock": 26360184,
+    "patched": 26360184,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_02_bytes": {
+    "stock": 10458184,
+    "patched": 10458184,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_03_bytes": {
+    "stock": 8412820,
+    "patched": 8412820,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_04_bytes": {
+    "stock": 8044284,
+    "patched": 8044284,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_05_bytes": {
+    "stock": 7831648,
+    "patched": 7831648,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_06_bytes": {
+    "stock": 7663232,
+    "patched": 7663232,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_07_bytes": {
+    "stock": 7147648,
+    "patched": 7147648,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_08_bytes": {
+    "stock": 3849542,
+    "patched": 3849542,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_09_bytes": {
+    "stock": 3780400,
+    "patched": 3780400,
+    "delta": 0,
+    "unit": "bytes"
+  },
+  "largest_10_bytes": {
+    "stock": 863168,
+    "patched": 863168,
+    "delta": 0,
+    "unit": "bytes"
+  }
+}
