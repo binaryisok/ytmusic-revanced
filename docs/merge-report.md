@@ -48,6 +48,20 @@ Both sets support **9.15.51** (Morphe 75 patches, RVX 44 patches). A build on th
 
 Give the build that APK, or let it through APKMirror once, and the union build follows directly with the same pipeline.
 
+## CI build (authoritative numbers)
+
+The `universal-device` workflow builds the merged APK too, so all three signed APKs land in one artifact (`universal-apk`). Numbers from run 51636735435:
+
+| | |
+|---|---|
+| patches applied | **78** = 76 from the Morphe pass (75 defaults + `Disable Play Store updates`) + 2 from RVX |
+| output | `ytmusic-merged-9.35.54-arm64-v8a.apk`, 86,948,319 bytes, signed `CN=ytmusic-revanced` |
+| sha256 | `e42efb1684e3860e6816fbd9c66ed3cdff3d948e87ec3f6ffc505ab7e62a4476` |
+
+The 77-patch figure above is the earlier box build, made before the merged pass ran `build.sh` with `Disable Play Store updates` enabled. **78 is the current count.** Any document or message that says 77 is stale.
+
+Also established on the device side: the launcher activity is renamed to `.morphe_black_1`, so scripted launches must use a launcher intent, and Google sign-in needs the Morphe GmsCore companion (`app.revanced.android.gms`). See `docs/device-proof.md`.
+
 ## Reproduce
 
 ```bash
