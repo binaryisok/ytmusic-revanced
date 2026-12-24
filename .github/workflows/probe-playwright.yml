@@ -15,48 +15,12 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: fetch 9.15.51 arm64 apk with a real browser
         env:
-          VARIANT_URL: ${{ vars.YTM_91551_VARIANT_URL }}
-        run: |
-          mkdir -p work
-          python3 - <<'PY'
-          import os, sys, glob, subprocess
-          from playwright.sync_api import sync_playwright
-          url = os.environ.get("VARIANT_URL") or "https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-15-51-release/"
-          with sync_playwright() as p:
-              b = p.chromium.launch(headless=True)
-              ctx = b.new_context(accept_downloads=True, user_agent="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-              pg = ctx.new_page()
-              pg.goto(url, wait_until="domcontentloaded", timeout=90000)
-              print("title:", pg.title())
-              print("challenge:", "Just a moment" in pg.content())
-              rows = pg.eval_on_selector_all("a[href*='android-apk-download']", "els => els.map(e => [e.href, e.innerText])")
-              print("variant links:", len(rows))
-              for h, t in rows[:20]:
-                  print(" ", t.strip()[:60], h)
-              target = None
-              for h, t in rows:
-                  if "arm64" in t.lower() and "nodpi" in t.lower():
-                      target = h
-                      break
-              print("target:", target)
-              if target:
-                  pg.goto(target, wait_until="domcontentloaded", timeout=90000)
-                  btn = pg.query_selector("a.btn[href*='download']")
-                  print("button:", btn.get_attribute("href") if btn else None)
-                  with pg.expect_download(timeout=180000) as dl_info:
-                      btn.click()
-                      try:
-                          link = pg.wait_for_selector("a[rel='nofollow']", timeout=60000)
-                          if link: link.click()
-                      except Exception as e:
-                          print("nofollow wait:", e)
-                  d = dl_info.value
-                  path = "/tmp/base91551.apk"
-                  d.save_as(path)
-                  print("saved", path, os.path.getsize(path))
-                  print("from:", d.url)
-          PY
-      - name: verify the APK is Google's 9.15.51
+          RELEASE_URL: https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-15-51-release/
+          WANT_ARCH: arm64-v8a
+          WANT_DPI: nodpi
+          OUT: /tmp/base91551.apk
+        run: python3 scripts/fetch-apkmirror-playwright.py
+      - name: verify
         run: |
           BT=$(ls -d /usr/local/lib/android/sdk/build-tools/*/ | head -1)
           ${BT}aapt2 dump badging /tmp/base91551.apk | head -2
