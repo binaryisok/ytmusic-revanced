@@ -94,10 +94,21 @@ def one_try(n):
         if final.startswith("/"):
             final = "https://www.apkmirror.com" + final
 
-        with pg.expect_download(timeout=300000) as dl:
-            pg.goto(final, wait_until="commit", timeout=90000)
-        d = dl.value
-        d.save_as(out)
+        download = None
+        try:
+            with pg.expect_download(timeout=300000) as dl_info:
+                try:
+                    pg.goto(final, wait_until="commit", timeout=90000)
+                except Exception as e:
+                    # navigating straight to the file starts a download; Playwright
+                    # reports that as an error on goto, which is expected here
+                    print(f"attempt {n}: navigation started a download ({type(e).__name__})")
+            download = dl_info.value
+        except Exception as e:
+            print(f"attempt {n}: no download captured: {type(e).__name__}: {e}")
+        if download is None:
+            return None
+        download.save_as(out)
         print("saved", out, os.path.getsize(out))
         return out
 
