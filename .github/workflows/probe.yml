@@ -1,0 +1,25 @@
+name: probe
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: kvm
+        run: |
+          ls -l /dev/kvm || echo "NO /dev/kvm"
+          egrep -c '(vmx|svm)' /proc/cpuinfo || true
+      - name: apkmirror reachability
+        run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          code=$(curl -s -o /tmp/p.html -w '%{http_code}' -A "$UA" "https://www.apkmirror.com/apk/google-inc/youtube-music/youtube-music-9-35-54-release/")
+          echo "variant page HTTP $code, bytes $(stat -c%s /tmp/p.html)"
+          grep -qi 'just a moment' /tmp/p.html && echo "CLOUDFLARE CHALLENGE" || echo "no challenge page"
+      - name: archive reachability
+        run: curl -sI -o /dev/null -w 'archive.org HTTP %{http_code}\n' "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
+      - name: toolchain
+        run: |
+          java -version 2>&1 | head -2
+          python3 -V
+          df -h / | tail -1
