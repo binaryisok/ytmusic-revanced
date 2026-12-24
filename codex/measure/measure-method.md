@@ -65,3 +65,76 @@ With only 188 MB free, I used the permitted smoke test. The missing standalone w
 The following synthetic test exercises parsing and arithmetic without adb, sleeping, or creating APKs. It cannot verify a particular device's output format.
 
 ```bash
+set -e
+bash -n measure.sh
+python3 - <<'PY'
+from pathlib import Path
+import runpy, json
+from unittest.mock import patch
+src = Path("measure.sh").read_text().split("<<'PY'\n")[1].rsplit("\nPY",1)[0]
+compile(src,"device","exec")
+compile(Path("measure-static.py").read_text(),"static","exec")
+print("Bash syntax and both Python compilations passed")
+m = runpy.run_path("measure-static.py")
+rows = json.loads(Path("measurements.json").read_text())
+assert set(rows) == set(m["STATIC"]) | {f"largest_{i:02}_bytes" for i in range(1,11)}
+for r in rows.values():
+    assert set(r)=={"stock","patched","delta","unit"} and isinstance(r["unit"],str)
+    assert all(type(r[k]) is int for k in ("stock","patched","delta"))
+    assert r["patched"]-r["stock"]==r["delta"]==0
+assert rows["apk_bytes"]["stock"]==71412054
+md = Path("numbers.md").read_text()
+assert md.count("23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f")==2
+assert m["table"]({k:v["unit"] for k,v in rows.items()},rows) in md
+print("15 numeric rows passed schema, delta, digest and Markdown checks")
+ns={"__name__":"test"}
+with patch("sys.argv",["-","measure-static.py","measure.sh","measure.sh","x.a","x.b"]):
+    exec(src.split("if len(set(packages))")[0],ns)
+ns["run"]=lambda *args: """E: manifest
+  A: package="x.a"
+  E: application
+    E: receiver
+      A: android:exported(0x01010010)=false
+      E: intent-filter
+    E: receiver
+      A: android:exported(0x01010010)=true
+    E: service
+    E: provider"""
+times=iter([310,100,210])
+ticks=iter([1,2,4,5,11,14])
+def fake(*args):
+    if args[:2]==("am","start"):
+        return f"Status: ok\nLaunchState: COLD\nTotalTime: {next(times)}"
+    if args[0]=="cat":
+        return "1 (x y) S "+"0 "*10+str(next(ticks))+" 2 "+"0 "*6+"100"
+    return {"pm":"package:/base\npackage:/split","du":"4 file",
+            "cmd":"x.a/.Main","am":"","ps":"1 x.a\n2 x.a:worker\n3 x.ax",
+            "dumpsys": "TOTAL PSS: 123" if args[1]=="meminfo" else
+            "Package [x.a]\n  receivers:\n    x.a/.R\n    x.a/.S\n  services:\n    x.a/.A\n  providers:\n    x.a/.P"}[args[0]]
+ns["shell"]=fake
+with patch("time.sleep"):
+    data,_=ns["measure"](Path("measure.sh"),"x.a",ns["manifest"]("dummy","x.a"))
+assert data==dict(apk_bytes=Path("measure.sh").stat().st_size, installed_bytes=8192,
+                  cold_start_ms=210,pss_kib=246,process_count=2,idle_cpu_jiffies=16,
+                  receivers=2,services=1,providers=1,exported_receivers=1)
+assert set(data)==set(m["DEVICE"])
+print("Synthetic device sample passed all 10 metrics")
+PY
+```
+
+Observed output
+
+```text
+Status: ok
+LaunchState: COLD
+TotalTime: 310
+Status: ok
+LaunchState: COLD
+TotalTime: 100
+Status: ok
+LaunchState: COLD
+TotalTime: 210
+Bash syntax and both Python compilations passed
+15 numeric rows passed schema, delta, digest and Markdown checks
+Synthetic device sample passed all 10 metrics
+```
