@@ -1,0 +1,452 @@
+[
+  {
+    "name": "Remove background playback restrictions",
+    "description": "Keeps playback going when you leave the app, including for kids’ videos.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Enable exclusive audio playback",
+    "description": "Lets you listen without playing the video.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Enable audio/video switch",
+    "description": "Lets you switch between song and video without Premium and shows the switch even when the app lists no alternative.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Play album songs",
+    "description": "Lets you play the song versions of album tracks in place of their music videos.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Crossfade",
+    "description": "Overlaps the end of one track with the beginning of the next for a smooth transition.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Disable audio ducking",
+    "description": "Can keep notifications and other brief sounds from lowering the music volume.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Disable DRC audio",
+    "description": "Lets you turn off dynamic range compression and loudness normalization to preserve volume differences.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Smart loudness control",
+    "description": "Lets you set a target volume from the player menu and boost quiet tracks.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Force original audio",
+    "description": "Can select the original soundtrack automatically.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Skip silence",
+    "description": "Can skip silent stretches during playback.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Remember video quality",
+    "description": "Lets you set default video quality and remember the last quality you chose.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Playback speed",
+    "description": "Lets you adjust how fast a track plays and how high or low it sounds.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "A-B loop",
+    "description": "Lets you long-press the seek bar to mark the beginning and end of a section to repeat.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Save start time",
+    "description": "Can start a song at your chosen point each time it plays.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Pause when muted",
+    "description": "Can pause when you mute the phone and resume when you raise the volume.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "No automatic mix",
+    "description": "Can keep a mix out of the queue so the autoplay setting decides whether more songs follow.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Disable dislike redirection",
+    "description": "Lets you dislike a song without skipping it.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Queue likes filter",
+    "description": "Can use Return YouTube Dislike counts to remove songs with few likes from mixes and radio while leaving playlists and albums alone.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Playlist track tap action",
+    "description": "Lets a tap on an album or playlist track play just that track or queue it without loading the entire collection.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Remember repeat state",
+    "description": "Can keep your repeat setting when you change tracks or playlists.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Shuffle only unplayed album tracks",
+    "description": "Can limit shuffle to the songs you have yet to hear on the current album.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Remember shuffle state",
+    "description": "Can keep shuffle set the way you left it when starting another track or playlist.",
+    "default_enabled": true,
+    "group": "Playback & audio"
+  },
+  {
+    "name": "Hide ads",
+    "description": "Lets you hide video ads, full-screen ads and Premium promotions.",
+    "default_enabled": true,
+    "group": "Ads & promos"
+  },
+  {
+    "name": "SponsorBlock",
+    "description": "Lets you configure SponsorBlock to skip marked non-music sections within a track.",
+    "default_enabled": true,
+    "group": "Ads & promos"
+  },
+  {
+    "name": "Downloads",
+    "description": "Lets you download songs, albums and playlists in the app or through a separate downloader and export saved songs and videos to your device.",
+    "default_enabled": true,
+    "group": "Downloads & library"
+  },
+  {
+    "name": "Smart downloads",
+    "description": "Can save frequently played songs automatically and remove them when you stop listening to them.",
+    "default_enabled": true,
+    "group": "Downloads & library"
+  },
+  {
+    "name": "Playlist tags",
+    "description": "Lets you tag playlists from their menus and filter your Library by tag.",
+    "default_enabled": true,
+    "group": "Downloads & library"
+  },
+  {
+    "name": "Change start page",
+    "description": "Lets you choose which page opens when you launch the app.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Navigation bar",
+    "description": "Lets you customize the top toolbar and bottom bar, including hiding the Upgrade button.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Custom branding",
+    "description": "Lets you change the app’s name and icon.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Change header",
+    "description": "Lets you change the logo in the upper left corner.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Theme",
+    "description": "Lets you change the app’s foreground and background colors.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Custom font",
+    "description": "Lets you use the system font or load a TTF or OTF font of your own.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Glass menus",
+    "description": "Can blur the content behind menus for a frosted-glass effect on Android 12 or later.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Gradient effects",
+    "description": "Lets you turn off color gradients in the player, Home tab and album or playlist headers.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Hide layout components",
+    "description": "Lets you hide selected elements of the app’s general layout.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Settings menu filter",
+    "description": "Lets you hide entries in the standard settings screen by their displayed names.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Settings assistant",
+    "description": "Lets you describe a change in plain language so Gemini Nano or a downloaded model can find the relevant settings.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Hide music action buttons",
+    "description": "Lets you hide action buttons below the player.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Hide flyout menu components",
+    "description": "Lets you remove individual commands from the player and queue menus.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Disable swipe to change track",
+    "description": "Lets you disable left and right swipes that change tracks in the player or miniplayer.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Animated artwork",
+    "description": "Can display animated artwork from Spotify, Apple Music or Yandex Music and add glass-style buttons or square artwork corners.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Apple Music player",
+    "description": "Can stretch artwork across the full width of the player at the top.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Disable auto captions",
+    "description": "Lets you stop captions from turning on automatically.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Change miniplayer color",
+    "description": "Lets you match the full player’s background or pick a custom miniplayer color.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Enable forced miniplayer",
+    "description": "Can force the miniplayer to appear when switching between videos, podcasts and songs.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Enable swipe to dismiss miniplayer",
+    "description": "Lets you dismiss the miniplayer by swiping down.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Miniplayer previous and next buttons",
+    "description": "Can add previous and next buttons to the miniplayer.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Force portrait orientation",
+    "description": "Can keep the app upright in portrait mode when you turn the device sideways.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Player view count",
+    "description": "Can show a song’s or video’s view count next to the like button.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Media notification controls",
+    "description": "Lets you disable seeking or track changes through the media notification and headphone controls.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "App refresh rate",
+    "description": "Lets you change the display refresh rate used by the app.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Open system share sheet",
+    "description": "Can open Android’s share menu every time you share.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Video effects",
+    "description": "Lets you adjust video colors or apply effects such as black and white.",
+    "default_enabled": true,
+    "group": "UI & navigation"
+  },
+  {
+    "name": "Casting",
+    "description": "Adds an ad-free Cast option and can stream audio to Sonos or other UPnP speakers on the same Wi-Fi network.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Discord Rich Presence",
+    "description": "Can display the song or video you’re playing on your Discord profile.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Scrobbling",
+    "description": "Can send the tracks you play to Last.fm or ListenBrainz.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Android Auto",
+    "description": "Bypasses certificate checks to restore Home recommendations, Library collections and podcasts in Android Auto.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Gemini support for Android Auto",
+    "description": "Lets you ask Gemini to play music in Morphe Music through Android Auto.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Android Auto third-party apps",
+    "description": "Allows third-party car apps to browse Home and Library, which also gives any installed app browsing access.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Ask Music",
+    "description": "Adds a toolbar button to ask an AI service of your choice to find songs, create playlists or explain lyrics.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Jam queue sharing",
+    "description": "Lets others share the host’s queue and playback controls through an authenticated Jam connection on a non-root installation.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "SoundProof",
+    "description": "Can skip tracks by artists the SoundProof community has flagged as AI-generated.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Third-party lyrics",
+    "description": "Adds lyrics from outside providers with word-by-word highlighting, translations, pronunciation guides and sharing.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Return YouTube Dislike",
+    "description": "Can show track dislike totals supplied by Return YouTube Dislike.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Share links of other music services",
+    "description": "Adds a share-menu button to copy matching Spotify, Apple Music, Deezer or TIDAL links using external lookups.",
+    "default_enabled": true,
+    "group": "Integrations"
+  },
+  {
+    "name": "Sanitize sharing links",
+    "description": "Removes tracking parameters from the links you share.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "Check watch history domain name resolution",
+    "description": "Checks whether your DNS server is blocking the address needed to save watch history.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "GmsCore support",
+    "description": "Changes the package name and lets the app use a GmsCore replacement for Google services without root.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "PoToken provider",
+    "description": "Lets the app request a playback token from a separate token provider app.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "Disable QUIC protocol",
+    "description": "Lets you turn off the QUIC network protocol.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "Spoof video streams",
+    "description": "Lets the app request streams as a different client to work around playback problems.",
+    "default_enabled": true,
+    "group": "Network & privacy"
+  },
+  {
+    "name": "Remove viewer discretion dialog",
+    "description": "Can accept the viewer warning automatically while leaving age restrictions in place.",
+    "default_enabled": true,
+    "group": "Misc"
+  },
+  {
+    "name": "Enable debugging",
+    "description": "Adds debugging options and lets you copy Morphe logs to the clipboard.",
+    "default_enabled": true,
+    "group": "Misc"
+  },
+  {
+    "name": "Spoof app version",
+    "description": "Lets the app behave as though you were using an older release.",
+    "default_enabled": true,
+    "group": "Misc"
+  }
+]
