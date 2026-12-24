@@ -1,0 +1,238 @@
+name: ci
+"on":
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  BASE_VERSION: "9.35.54"
+  BASE_ARM64_URL: https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk
+  BASE_ARM64_SHA256: 23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f
+  PATCHED_PKG: app.morphe.android.apps.youtube.music
+  STOCK_PKG: com.google.android.apps.youtube.music
+  ARM_APK: out/ytmusic-morphe-9.35.54-arm64-v8a.apk
+  UNIVERSAL_APK: out/ytmusic-morphe-9.35.54-universal.apk
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before || '' }}
+        run: scripts/verify-no-binaries.sh "$BASE"
+
+  build:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - &java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Optional x86 base
+        id: x86
+        continue-on-error: true
+        run: |
+          mkdir -p work
+          scripts/fetch-x86_64-apkmirror.sh work/incoming-x86.apk
+          test -s work/incoming-x86.apk
+          echo have=1 >> "$GITHUB_OUTPUT"
+      - name: Patch and sign
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
+          BASE_X86_64_FILE: ${{ steps.x86.outputs.have == '1' && 'work/incoming-x86.apk' || '' }}
+          TARGETS: ${{ steps.x86.outputs.have == '1' && 'arm64 universal' || 'arm64' }}
+        run: scripts/build.sh
+      - name: Verify the expected signed files and patch results
+        run: |
+          verify_target() {
+            test -s "$1"
+            test -s "out/patch-result-$2.json"
+            scripts/verify.sh "$1" "out/patch-result-$2.json"
+            local tools=(work/build-tools/*/aapt2)
+            "${tools[0]}" dump badging "$1" > work/badging
+            grep -F "package: name='$PATCHED_PKG'" work/badging
+            sha256sum "$1" >> out/SHA256SUMS
+          }
+          rm -f out/SHA256SUMS
+          verify_target "$ARM_APK" arm64
+          if [[ '${{ steps.x86.outputs.have }}' == 1 ]]; then
+            verify_target "$UNIVERSAL_APK" universal
+            grep -E "^native-code:.*'x86_64'" work/badging
+          fi
+          cat out/SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          if-no-files-found: error
+          path: |
+            out/ytmusic-morphe-*.apk
+            out/manifest-*.json
+            out/patch-result-*.json
+            out/SHA256SUMS
+
+  device-test:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    outputs:
+      proof: ${{ steps.prove.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v4
+      - *java
+      - &download
+        uses: actions/download-artifact@v4
+        with:
+          name: apks
+          path: out
+      - &prepare
+        name: Select a verified build and stage MicroG outside the checkout
+        run: |
+          mkdir -p artifacts
+          rm -f "$RUNNER_TEMP/launch-passed"
+          sha256sum -c out/SHA256SUMS | tee artifacts/checksums.txt
+          apk=$ARM_APK
+          abi=arm64-v8a
+          if [[ $RUNNER_ARCH == X64 && -s $UNIVERSAL_APK ]]; then
+            apk=$UNIVERSAL_APK
+            abi=x86_64
+          fi
+          grep -Fx "$(sha256sum "$apk")" out/SHA256SUMS
+          echo "APK=$apk" >> "$GITHUB_ENV"
+          echo "REQUIRED_ABI=$abi" >> "$GITHUB_ENV"
+          mg="$RUNNER_TEMP/microg.apk"
+          curl -fsSL --retry 3 -o "$mg" https://github.com/MorpheApp/MicroG-RE/releases/download/7.6.2/microg-7.6.2.apk
+          echo "98a720b1cea6e1b507b2de634627be574993c3b92ec13bcaa411346678ea73a6  $mg" | sha256sum -c -
+          echo "MICROG_APK=$mg" >> "$GITHUB_ENV"
+          if [[ -e /dev/kvm ]]; then sudo chmod 666 /dev/kvm; fi
+      - name: API 34 x86_64 (arm64 fallback requires advertised translation)
+        id: emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: &test 'scripts/device-test.sh "$APK" "$PATCHED_PKG" && touch "$RUNNER_TEMP/launch-passed"'
+      - &prove
+        id: prove
+        if: success() && steps.emulator.outcome == 'success'
+        run: |
+          test -f "$RUNNER_TEMP/launch-passed"
+          echo proof=passed >> "$GITHUB_OUTPUT"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-x86_64
+          path: artifacts/
+          if-no-files-found: warn
+
+  device-test-arm64:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    continue-on-error: true
+    outputs:
+      proof: ${{ steps.prove.outputs.proof }}
+    steps:
+      - uses: actions/checkout@v4
+      - *java
+      - *download
+      - *prepare
+      - name: Prepare Linux ARM host tools
+        env:
+          EMU_URL: ${{ vars.LINUX_ARM64_EMULATOR_URL }}
+          EMU_SHA: ${{ vars.LINUX_ARM64_EMULATOR_SHA256 }}
+        run: |
+          test "$RUNNER_ARCH" = ARM64
+          test "$APK" = "$ARM_APK"
+          {
+            echo "PRIMARY_ABI=arm64-v8a"
+            echo "ANDROID_HOME=$RUNNER_TEMP/sdk"
+            echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/sdk"
+          } >> "$GITHUB_ENV"
+          sudo apt-get update
+          sudo apt-get install -y adb libpulse0 libgl1 libx11-6 libnss3
+          if [[ -n $EMU_URL ]]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/native.zip" "$EMU_URL"
+            echo "${EMU_SHA:?}  $RUNNER_TEMP/native.zip" | sha256sum -c -
+          fi
+      - name: Boot system-images;android-34;google_apis;arm64-v8a
+        id: emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: arm64-v8a
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          pre-emulator-launch-script: |
+            ln -sf /usr/bin/adb "$ANDROID_HOME/platform-tools/adb"
+            if [ -f "$RUNNER_TEMP/native.zip" ]; then unzip -oq "$RUNNER_TEMP/native.zip" -d "$ANDROID_HOME"; fi
+            file "$ANDROID_HOME/emulator/emulator" | tee artifacts/host.txt
+            "$ANDROID_HOME/emulator/emulator" -version
+          script: *test
+      - *prove
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-arm64
+          path: artifacts/
+          if-no-files-found: warn
+
+  measure:
+    needs: build
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - *java
+      - *download
+      - *prepare
+      - name: Stage stock and r34 tools
+        run: |
+          mkdir -p work
+          curl -fsSL --retry 3 -o work/base-arm64.apk "$BASE_ARM64_URL"
+          echo "$BASE_ARM64_SHA256  work/base-arm64.apk" | sha256sum -c -
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0"
+          echo "AAPT2=$ANDROID_HOME/build-tools/34.0.0/aapt2" >> "$GITHUB_ENV"
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: scripts/measure.sh work/base-arm64.apk "$ARM_APK" "$STOCK_PKG" "$PATCHED_PKG"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: measurements
+          path: measurements/
+
+  gate:
+    needs: [verify, build, device-test, device-test-arm64]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require verification, build and at least one device proof
+        env:
+          VERIFIED: ${{ needs.verify.result }}
+          BUILT: ${{ needs.build.result }}
+          X86: ${{ needs.device-test.outputs.proof }}
+          ARM: ${{ needs.device-test-arm64.outputs.proof }}
+        run: |
+          echo "verify=$VERIFIED build=$BUILT x86=$X86 arm=$ARM"
+          [[ $VERIFIED == success && $BUILT == success ]] || exit 1
+          [[ $X86 == passed || $ARM == passed ]] || exit 1
