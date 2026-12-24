@@ -45,15 +45,27 @@ def one_try(n):
             return None
         print("variant:", variant)
 
-        pg.goto(variant, wait_until="domcontentloaded", timeout=90000)
+        pg.goto(variant, wait_until="load", timeout=120000)
+        try:
+            pg.wait_for_load_state("networkidle", timeout=30000)
+        except Exception:
+            pass
+        # the download button sits far down the page and can render lazily
+        for _ in range(12):
+            pg.mouse.wheel(0, 1200)
+            time.sleep(0.4)
         btn = None
-        for _ in range(20):
-            btn = pg.query_selector("a[href*='download/?key=']") or pg.query_selector("a.btn[href*='download']")
+        for _ in range(60):
+            btn = (pg.query_selector("a[href*='download/?key=']")
+                   or pg.query_selector("a.btn[href*='download']")
+                   or pg.query_selector("a.downloadButton")
+                   or pg.query_selector("a[href*='/download/']"))
             if btn:
                 break
             time.sleep(1)
         if not btn:
-            print(f"attempt {n}: download button not found")
+            anchors = pg.eval_on_selector_all("a", "els => els.map(e => e.getAttribute('href')||'').filter(h => h.includes('download')).slice(0,10)")
+            print(f"attempt {n}: download button not found; download-ish hrefs: {anchors}")
             return None
         href = btn.get_attribute("href")
         if href.startswith("/"):
