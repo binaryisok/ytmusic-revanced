@@ -1,0 +1,27 @@
+name: probe-arm-install
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: fetch stock arm64 apk
+        run: |
+          mkdir -p work
+          curl -fsSL -o work/base-arm64.apk "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
+          echo "23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f  work/base-arm64.apk" | sha256sum -c -
+      - name: emulator arm translation probe
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            echo "== device abis"; adb shell getprop ro.product.cpu.abilist
+            echo "== native bridge"; adb shell getprop ro.dalvik.vm.native.bridge; adb shell getprop ro.enable.native.bridge.exec
+            echo "== install arm64-only apk"
+            adb install -r -g work/base-arm64.apk 2>&1 | tail -5 || true
+            adb shell pm list packages | grep -i youtube.music || echo "not installed"
