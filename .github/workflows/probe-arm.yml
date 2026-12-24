@@ -1,0 +1,33 @@
+name: probe-arm
+on: workflow_dispatch
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: arch + kvm
+        run: |
+          uname -m
+          ls -l /dev/kvm || echo "NO /dev/kvm"
+          egrep -c '(vmx|svm)' /proc/cpuinfo || true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: android sdk arm64 image
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager --list | grep -i 'system-images;android-34' | head -20 || true
+          sdkmanager "platform-tools" "emulator" "system-images;android-34;google_apis;arm64-v8a" 2>&1 | tail -5
+      - name: boot emulator
+        run: |
+          echo no | avdmanager create avd -n arm34 -k "system-images;android-34;google_apis;arm64-v8a" --device pixel_6 || true
+          $ANDROID_HOME/emulator/emulator -avd arm34 -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect > /tmp/emu.log 2>&1 &
+          adb wait-for-device
+          for i in $(seq 1 40); do
+            b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            echo "boot=$b ($i)"; [ "$b" = "1" ] && break; sleep 5
+          done
+          adb shell getprop ro.product.cpu.abilist || true
+          tail -20 /tmp/emu.log
