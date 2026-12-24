@@ -3,6 +3,8 @@ on: workflow_dispatch
 
 env:
   BASE_VERSION: "9.35.54"
+  BASE_ARM64_URL: "https://archive.org/download/jhc-apks/apks/com.google.android.apps.youtube.music/com.google.android.apps.youtube.music-9.35.54-arm64-v8a.apk"
+  BASE_ARM64_SHA256: "23166b0b6356bfd105db1174dc3f87a3f9f8b6c21a32946acb5fc84106095d6f"
   PATCHED_PKG: "app.morphe.android.apps.youtube.music"
 
 jobs:
